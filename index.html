@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<base target="_top">
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	
+	<title>Choropleth Tutorial - Regions du Maroc</title>
+	
+    <link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css" />
+  	<script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+
+	<style>
+		html, body {
+			height: 100%;
+			margin: 0;
+		}
+		.leaflet-container {
+			height: 400px;
+			width: 600px;
+			max-width: 100%;
+			max-height: 100%;
+		}
+		#map { width: 800px; height: 500px; }
+		.info {
+			padding: 6px 8px;
+			font: 14px/16px Arial, Helvetica, sans-serif;
+			background: rgba(255,255,255,0.8);
+			box-shadow: 0 0 15px rgba(0,0,0,0.2);
+			border-radius: 5px;
+		}
+		.info h4 { margin: 0 0 5px; color: #777; }
+		.legend { text-align: left; line-height: 18px; color: #555; }
+		.legend i { width: 18px; height: 18px; float: left; margin-right: 8px; opacity: 0.7; }
+	</style>
+</head>
+<body>
+
+<div id="map"></div>
+
+<script>
+    
+    const map = L.map('map').setView([29.332,-9.201], 5);
+
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 19,
+      attribution: '© OpenStreetMap | IAV Hassan II'
+    }).addTo(map);
+
+
+	const info = L.control();
+
+	info.onAdd = function (map) {
+		this._div = L.DomUtil.create('div', 'info');
+		this.update();
+		return this._div;
+	};
+
+	info.update = function(props) {
+    if (props) {
+        this._div.innerHTML = `
+            <h4>Population dans les régions du Maroc</h4>
+            <b>Nom (FR) :</b> ${props.nom_region}<br>
+            <b>Nom (AR) :</b> ${props.nom_arabe}<br>
+            <b>Population totale :</b> ${props.Populatio.toLocaleString('fr-FR')}<br>
+            <b>Marocains :</b> ${props.Marocains.toLocaleString('fr-FR')}<br>
+            <b>Etrangers :</b> ${props.Etrangers.toLocaleString('fr-FR')}
+        `;
+    } else {
+        this._div.innerHTML = `<h4>Population dans les régions du Maroc</h4>Survoler une région`;
+    }
+};
+
+	info.addTo(map);
+
+	function getColor(d) {
+	  return d > 6195166 ? '#7a0177' :
+	         d > 4701366 ? '#c51b8a' :
+	         d > 3207566 ? '#f768a1' :
+	         d > 1713765 ? '#fa9fb5' :
+	         d > 219965  ? '#fcc5c0' :
+	                        '#feebe2';
+	}
+
+	function style(feature) {
+		return {
+			weight: 3,
+			opacity: 1,
+			color: 'white',
+			dashArray: '3',
+			fillOpacity: 0.7,
+			fillColor: getColor(feature.properties.Populatio)
+		};
+	}
+
+
+	fetch('region.geojson')  
+	  .then(response => response.json())
+	  .then(data => {
+
+	    const geojson = L.geoJson(data, {
+	      style: style,
+	      onEachFeature: function(feature, layer) {
+
+	        layer.on({
+	          mouseover: function(e) {
+	            const layer = e.target;
+	            layer.setStyle({
+	              weight: 5,
+	              color: '#666',
+	              dashArray: '',
+	              fillOpacity: 0.7
+	            });
+	            layer.bringToFront();
+	            info.update(layer.feature.properties);
+	          },
+	          mouseout: function(e) {
+	            geojson.resetStyle(e.target);
+	            info.update();
+	          },
+	          click: function(e) {
+	            map.fitBounds(e.target.getBounds());
+	          }
+	        });
+
+	      }
+	    }).addTo(map);
+
+	  });
+
+	
+	const legend = L.control({position: 'bottomright'});
+
+	legend.onAdd = function (map) {
+
+		const div = L.DomUtil.create('div', 'info legend');
+		const grades = [219965, 1713765, 3207566, 4701366, 6195166, 7688967];
+      div.innerHTML += '<strong>Population</strong><br>';
+      for (let i = 0; i < grades.length - 1; i++) {
+        div.innerHTML +=
+          '<i style="background:' + getColor(grades[i] + 1) + '"></i> ' +
+          grades[i].toLocaleString('fr-FR') + ' – ' + grades[i + 1].toLocaleString('fr-FR') + '<br>';
+      }
+      return div;
+
+	};
+
+	legend.addTo(map);
+
+	map.attributionControl.addAttribution('Population data &copy; <a href="http://census.gov/">US Census Bureau</a>');
+
+</script>
+
+</body>
+</html>
